@@ -23,6 +23,7 @@ public:
   bool isLocked() override;
 
   // ---- Frequency Control ----
+  void setReferenceKHz(uint32_t refKHz);                    // reference for the next FMN calculation
   void setFrequency(uint32_t freqKHz) override;             // calculates FMN+DIVA
   bool setFrequency(uint16_t frac, uint16_t modulus, uint16_t n, uint8_t diva);
   void freq2FMN(uint32_t targetFreqKHz);                    // calculate F,M,N,DIVA

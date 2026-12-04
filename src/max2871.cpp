@@ -53,6 +53,10 @@ void MAX2871::begin() {
 
 // ---- Frequency Control ----
 
+void MAX2871::setReferenceKHz(uint32_t refKHz) {
+    _refKHz = refKHz;
+}
+
 void MAX2871::setFrequency(uint32_t freqKHz) {
     if (freqKHz < 23500 || freqKHz > 6000000) {
         Fpfd = 0;
@@ -98,34 +102,42 @@ void MAX2871::freq2FMN(uint32_t targetFreqKHz) {
 
     // Adjust Fvco to be within 3000 to 6000 MHz range and calculate DIVA accordingly
     while (FvcoKHz < 3000000) {
-        FvcoKHz *= 2;                   // Double until VCO is in valid range
-        ++calculatedDiva;               // Track doublings to determine DIVA
+        FvcoKHz *= 2;                           // Double until VCO is in valid range
+        ++calculatedDiva;                       // Track doublings to determine DIVA
     }
 
     R = 1;
-    Fpfd = _refKHz;
+    Fpfd = _refKHz / R;                         // Save Fpfd for fmn2freq()
     DIVA = calculatedDiva;
+    uint32_t calculatedN = FvcoKHz / _refKHz;   // N
 
-    uint32_t calculatedN = FvcoKHz / _refKHz;
-    uint32_t euclidNumerator = _refKHz;
-    uint32_t euclidDenominator = FvcoKHz % _refKHz;
     uint32_t f0 = 1;
     uint32_t m0 = 0;
     uint32_t f1 = 0;
     uint32_t m1 = 1;
+
+    uint32_t euclidNumerator   = _refKHz;
+    uint32_t euclidDenominator = FvcoKHz % _refKHz;
+
     while (euclidDenominator != 0) {
         const uint32_t coefficient = euclidNumerator / euclidDenominator;
-        const uint32_t remainder = euclidNumerator % euclidDenominator;
-        // Flip all the fractions
+
+        // Find next M ; m_n = m_{n-2} + q_n * m_{n-1}
         const uint32_t m2 = m0 + coefficient * m1;
+        // Found bestM and, by association, bestF
         if (m2 > 4095) {
             break;
         }
+
+        // Find next F ; f_n = f_{n-2} + q_n * f_{n-1}
         const uint32_t f2 = f0 + coefficient * f1;
-        f0 = f1;
-        m0 = m1;
-        f1 = f2;
-        m1 = m2;
+
+        // Update convergents (shift the window) with new values for bestF and bestM
+        f0 = f1;  m0 = m1;
+        f1 = f2;  m1 = m2;
+
+        // Euclidean update step
+        const uint32_t remainder = euclidNumerator % euclidDenominator;
         euclidNumerator = euclidDenominator;
         euclidDenominator = remainder;
     }
@@ -138,10 +150,9 @@ void MAX2871::freq2FMN(uint32_t targetFreqKHz) {
     } else {
         const uint32_t multiplier = (4095 - m0) / m1;
         const uint32_t m2 = m0 + multiplier * m1;
-        const uint32_t convergentDifference = euclidDenominator;
-        const uint32_t semiconvergentDifference =
-            euclidNumerator - multiplier * euclidDenominator;
-        if (convergentDifference * m2 <= semiconvergentDifference * m1) {
+        const uint32_t convergentDiff = euclidDenominator;
+        const uint32_t semiconvergentDiff = euclidNumerator - multiplier * euclidDenominator;
+        if (convergentDiff * m2 <= semiconvergentDiff * m1) {
             bestF = f1;
             bestM = m1;
         } else {

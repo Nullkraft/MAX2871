@@ -93,6 +93,22 @@ void test_param_round_trip(void) {
 }
 
 // Interface Test
+void test_setReferenceKHz_changes_fmn(void) {
+    MockHAL localHal;
+    MAX2871 refLo(66000, localHal, localHal);
+    refLo.freq2FMN(3200000);
+    const uint16_t nAt66 = refLo.N;
+    const uint16_t fracAt66 = refLo.Frac;
+    const uint16_t mAt66 = refLo.M;
+
+    refLo.setReferenceKHz(66666);
+    refLo.freq2FMN(3200000);
+
+    const bool dividerChanged = refLo.N != nAt66 || refLo.Frac != fracAt66 || refLo.M != mAt66;
+    TEST_ASSERT_TRUE(dividerChanged);
+    TEST_ASSERT_UINT32_WITHIN(tolerance, 3200000, refLo.fmn2freq());
+}
+
 void test_interface_begin_and_setFrequency(void) {
     MockHAL hal;
     I_PLLSynthesizer* lo_if = new MAX2871(66000, hal, hal);
@@ -131,6 +147,7 @@ void runAllTests(void) {
     RUN_TEST(test_out_of_range_freq);
     RUN_TEST(test_integerN_case);
     RUN_TEST(test_param_round_trip);
+    RUN_TEST(test_setReferenceKHz_changes_fmn);
     RUN_TEST(test_interface_begin_and_setFrequency);
     RUN_TEST(test_outputSelect_marks_R4_only_and_sets_expected_bits);
     UNITY_END();
