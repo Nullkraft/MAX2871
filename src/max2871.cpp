@@ -1,5 +1,5 @@
 #include "max2871.h"
-#include "hal.h"
+#include "../../../embedded-libs/include/bitfield.h"
 
 // ---- Static read-only defaults ----
 const MAX2871::max2871Registers MAX2871::defaultRegisters = {{
