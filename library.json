@@ -17,5 +17,8 @@
   "platforms": "*",
   "dependencies": [
     { "name": "SPI" }
-  ]
+  ],
+  "build": {
+    "flags": "-I/home/mark/projects/embedded-libs/include"
+  }
 }
